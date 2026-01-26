@@ -1,0 +1,1 @@
+KAFKA_BROKERS=localhost:9092 && KAFKA_CLIENT_ID=subscriptions-mock && KAFKA_TOPIC=notifications.dispatch && pnpm run dev

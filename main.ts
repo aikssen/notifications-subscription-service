@@ -1,11 +1,23 @@
 import express from 'express';
+import { Kafka } from 'kafkajs';
 
 console.log('🔥 main.ts started');
 
 const app = express();
 app.use(express.json());
-
 const PORT = Number(process.env.SUBSCRIPTIONS_PORT ?? 3001);
+
+const kafka = new Kafka({
+  clientId: process.env.KAFKA_CLIENT_ID ?? 'subscriptions-mock',
+  brokers: (process.env.KAFKA_BROKERS ?? 'localhost:9092').split(',')
+});
+
+const producer = kafka.producer();
+
+async function initKafka() {
+  await producer.connect();
+  console.log('🚀 Kafka producer connected');
+}
 
 app.get('/subscriptions/resolve', (_req, res) => {
   console.log('📥 /subscriptions/resolve');
@@ -37,6 +49,43 @@ app.post('/subscriptions/webhook', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Subscriptions mock server running on port ${PORT}`);
+app.post('/subscriptions/kafka', async (req, res) => {
+  const payload = req.body;
+
+  console.log('📤 /subscriptions/kafka');
+  console.log('➡️ Payload:', payload);
+
+  try {
+    await producer.send({
+      topic: process.env.KAFKA_TOPIC ?? 'notifications.dispatch',
+      messages: [
+        {
+          value: JSON.stringify(payload)
+        }
+      ]
+    });
+
+    console.log('✅ Message sent to Kafka');
+
+    res.status(200).json({ status: 'sent' });
+  } catch (error) {
+    console.error('❌ Kafka publish failed', error);
+    res.status(500).json({ error: 'kafka_publish_failed' });
+  }
 });
+
+
+async function startServer() {
+  try {
+    await initKafka();
+    
+    app.listen(PORT, '0.0.0.0', () => { // Escuchar en todas las interfaces
+      console.log(`🚀 Subscriptions mock server running on port ${PORT}`);
+    });
+  } catch (err) {
+    console.error('Failed to start:', err);
+    process.exit(1);
+  }
+}
+
+startServer();
