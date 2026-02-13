@@ -9,7 +9,7 @@ This service allows:
 
 ---
 
-## 🎯 Purpose
+## Purpose
 
 This mock server exists to **decouple the dispatch-service from external dependencies** during development and testing.
 
@@ -22,7 +22,7 @@ With a **controlled, observable, and reproducible environment**.
 
 ---
 
-## 🧱 Responsibilities
+## Responsibilities
 
 The service provides the following capabilities:
 
@@ -40,7 +40,7 @@ The service provides the following capabilities:
 
 ---
 
-## 🌐 Available Endpoints
+## Available Endpoints
 
 ### `GET /subscriptions/resolve`
 
@@ -114,14 +114,14 @@ Behavior
 - Topic: notifications.dispatch
 
 
-## 🧩 Architecture Notes
+## Architecture Notes
 - Built with Express
 - Uses KafkaJS as Kafka client
 - Uses pg for PostgreSQL access
 - Designed as a driving adapter in a hexagonal architecture
 - Not intended for production use
 
-## ⚙️ Environment Variables
+## Environment Variables
 
 Create a .env file or export the following variables:
 
@@ -135,7 +135,7 @@ KAFKA_CLIENT_ID=subscriptions-mock
 KAFKA_TOPIC=notifications.dispatch
 ```
 
-## 🚀 Running the Server
+## Running the Server
 
 Install dependencies
 ```
@@ -149,11 +149,11 @@ pnpm run dev
 Expected output:
 ```
 ========= MOCK SERVER STARTED =============
-🚀 Kafka producer connected
-🚀 Subscriptions mock server running on port 3001
+ Kafka producer connected
+ Subscriptions mock server running on port 3001
 ```
 
-## 🧪 Typical Local Workflow
+## Typical Local Workflow
 1.	Start infrastructure
     - PostgreSQL (Docker)
     - Kafka (Docker)
@@ -172,19 +172,19 @@ POST /subscriptions/kafka
 - Webhook success/failure behavior
 - Database state changes
 
-## ⚠️ Important Notes
+## Important Notes
 - This service is intentionally simple
 - Error handling is minimal by design
 - Logging is verbose to maximize observability
 - Random webhook failures are intentional and expected
 
-## 🧹 Not in Scope
+## Not in Scope
 - Authentication / authorization
 - Input validation
 - Idempotency guarantees
 - Production-grade error handling
 
-## 📌 Summary
+## Summary
 
 This mock server enables:
 
