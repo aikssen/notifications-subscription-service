@@ -11,6 +11,47 @@ const app = express();
 app.use(express.json());
 const PORT = Number(process.env.SUBSCRIPTIONS_PORT ?? 3001);
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function isHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isDispatchEvent(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+
+  const event = value as Record<string, unknown>;
+  return (
+    isUuid(event.event_id) &&
+    isUuid(event.client_id) &&
+    isNonEmptyString(event.event_type) &&
+    !!event.event_payload &&
+    typeof event.event_payload === 'object' &&
+    !Array.isArray(event.event_payload) &&
+    ['SYSTEM', 'RETRY_SERVICE', 'SELF_SERVICE'].includes(
+      String(event.dispatch_source)
+    ) &&
+    typeof event.timestamp === 'string' &&
+    !Number.isNaN(Date.parse(event.timestamp))
+  );
+}
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
@@ -34,11 +75,19 @@ app.post('/subscriptions', async (req, res) => {
     method,
     code_expected,
     events,
-  } = req.body;
+  } = req.body ?? {};
 
-  if (!client_id || !webhook_url || !method || !code_expected || !events) {
+  if (
+    !isUuid(client_id) ||
+    !isHttpUrl(webhook_url) ||
+    method !== 'POST' ||
+    !Number.isInteger(code_expected) ||
+    code_expected < 100 ||
+    code_expected > 599 ||
+    !isNonEmptyString(events)
+  ) {
     return res.status(400).json({
-      error: 'missing_required_fields',
+      error: 'invalid_subscription',
     });
   }
 
@@ -104,7 +153,7 @@ app.get('/subscriptions/resolve', async (req, res) => {
   console.log('📥 /subscriptions/resolve');
   console.log('➡️ Query:', req.query);
 
-  if (!client_id || !event_type) {
+  if (!isUuid(client_id) || !isNonEmptyString(event_type)) {
     return res.status(400).json({
       error: 'missing_query_params',
       required: ['client_id', 'event_type'],
@@ -158,10 +207,15 @@ app.post('/subscriptions/webhook', (req, res) => {
   console.log('➡️ Headers:', req.headers);
   console.log('➡️ Body:', req.body);
 
-  // --- random behavior ---
-  const shouldFail = Math.random() < 0.5; // 50% fail / 50% success
+  const responseStatus = Number(req.query.status ?? 200);
 
-  if (shouldFail) {
+  if (responseStatus !== 200 && responseStatus !== 500) {
+    return res.status(400).json({
+      error: 'status_must_be_200_or_500',
+    });
+  }
+
+  if (responseStatus === 500) {
     console.log('WEBHOOK RESPONSE: 500 (simulated failure)');
     console.log('----------------------------------');
 
@@ -184,6 +238,10 @@ app.post('/subscriptions/kafka', async (req, res) => {
 
   console.log('/subscriptions/kafka');
   console.log('Payload:', payload);
+
+  if (!isDispatchEvent(payload)) {
+    return res.status(400).json({ error: 'invalid_dispatch_event' });
+  }
 
   try {
     await producer.send({

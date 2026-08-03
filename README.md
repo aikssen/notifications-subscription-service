@@ -32,7 +32,7 @@ The service provides the following capabilities:
 
 2. **Webhook Simulation**
    - Acts as a webhook endpoint
-   - Responds randomly with `200` or `500` to simulate delivery success/failure
+   - Uses `?status=200` or `?status=500` for deterministic outcomes
 
 3. **Kafka Event Publishing**
    - Publishes raw events to Kafka (`notifications.dispatch`)
@@ -55,8 +55,8 @@ event_type=<string>
 Response (200)
 ```
 {
-  "subscription_id": "e3f4b29c-3a3b-44c1-8f19",
-  "client_id": "336a870f-99d8-4981-9287",
+  "subscription_id": "20000000-0000-4000-8000-000000000001",
+  "client_id": "10000000-0000-4000-8000-000000000001",
   "status": "active",
   "webhook_url": "http://localhost:3001/subscriptions/webhook",
   "http_method": "POST",
@@ -78,9 +78,8 @@ Webhook endpoint used by the dispatch-service.
 
 Behavior
 - Logs request URL, headers, and body
-- Responds randomly:
-- 200 OK → delivery success
-- 500 Internal Server Error → delivery failure
+- `?status=200` (default) → delivery success
+- `?status=500` → delivery failure
 
 This enables testing retry and failure handling logic.
 
@@ -91,8 +90,8 @@ Publishes a raw event directly to Kafka.
 Request body
 ```
 {
-  "event_id": "EVT001",
-  "client_id": "336a870f-99d8-4981-9287",
+  "event_id": "00000000-0000-4000-8000-000000000001",
+  "client_id": "10000000-0000-4000-8000-000000000001",
   "event_type": "credit_card_payment",
   "event_payload": {
     "content": "Credit card payment received for $150.00"
@@ -176,11 +175,11 @@ POST /subscriptions/kafka
 - This service is intentionally simple
 - Error handling is minimal by design
 - Logging is verbose to maximize observability
-- Random webhook failures are intentional and expected
+- Webhook outcomes are selected explicitly through the `status` query parameter
 
 ## Not in Scope
 - Authentication / authorization
-- Input validation
+- Production-grade schema validation
 - Idempotency guarantees
 - Production-grade error handling
 
