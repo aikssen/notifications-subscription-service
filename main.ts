@@ -267,9 +267,55 @@ async function startServer() {
   try {
     await initKafka();
 
-    app.listen(PORT, '0.0.0.0', () => { // Escuchar en todas las interfaces
+    const server = app.listen(PORT, '0.0.0.0', () => { // Escuchar en todas las interfaces
       console.log(`Subscriptions mock server running on port ${PORT}`);
     });
+
+    let shuttingDown = false;
+
+    async function shutdown(signal: NodeJS.Signals): Promise<void> {
+      if (shuttingDown) return;
+      shuttingDown = true;
+
+      console.log(`Received ${signal}, shutting down subscriptions mock`);
+
+      let exitCode = 0;
+
+      try {
+        await new Promise<void>((resolve, reject) => {
+          server.close(error => error ? reject(error) : resolve());
+        });
+      } catch (error) {
+        exitCode = 1;
+        console.error('Failed to close HTTP server', error);
+      }
+
+      try {
+        await producer.disconnect();
+      } catch (error) {
+        exitCode = 1;
+        console.error('Failed to disconnect Kafka producer', error);
+      }
+
+      try {
+        await pool.end();
+      } catch (error) {
+        exitCode = 1;
+        console.error('Failed to close PostgreSQL pool', error);
+      }
+
+      if (exitCode === 0) {
+        console.log('Subscriptions mock stopped');
+      }
+
+      process.exitCode = exitCode;
+    }
+
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+      process.once(signal, () => {
+        void shutdown(signal);
+      });
+    }
   } catch (err) {
     console.error('Failed to start:', err);
     process.exit(1);
