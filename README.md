@@ -145,6 +145,12 @@ Start in development mode
 pnpm run dev
 ```
 
+Build and run the compiled service
+```
+pnpm run build
+pnpm start
+```
+
 Expected output:
 ```
 ========= MOCK SERVER STARTED =============
